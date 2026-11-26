@@ -1,0 +1,113 @@
+name: Deploy Aesthetic Finder
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: python/requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0 torchvision==0.21.0
+          python -m pip install -r python/requirements.txt
+
+      - name: Run Python tests
+        run: python -m pytest
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: web
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+        run: npm ci
+
+      - name: Type-check web app
+        working-directory: web
+        run: npm exec -- tsc --noEmit
+
+      - name: Run web unit tests
+        run: node --experimental-strip-types --test web/tests/search.test.mjs
+
+      - name: Build static site
+        run: npm --prefix web run build
+
+      - name: Check release assets
+        run: |
+          if [[ ! -s web/dist/data/image_index.json || ! -s web/dist/data/image_embeddings.bin ]] ||
+             [[ ! -d web/dist/thumbs ]] ||
+             [[ -z "$(find web/dist/thumbs -type f -name '*.webp' -print -quit)" ]]; then
+            echo "::error::Gallery assets are missing. Rebuild and commit the public assets listed in README.md."
+            exit 1
+          fi
+          node web/tests/build-size.mjs
+
+      - name: Install Chromium
+        working-directory: web
+        run: npm exec -- playwright install --with-deps chromium
+
+      - name: Run production preview tests
+        run: |
+          node web/node_modules/vite/bin/vite.js preview web \
+            --host 127.0.0.1 --port 4173 --strictPort --base /aesthetic-finder/ &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          url=http://127.0.0.1:4173/aesthetic-finder/
+          curl --silent --show-error --fail --retry 15 --retry-connrefused \
+            --retry-delay 1 --max-time 5 --output /dev/null "$url"
+          PREVIEW_URL="$url" node web/tests/preview.mjs
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
