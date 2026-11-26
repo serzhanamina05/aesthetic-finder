@@ -11,7 +11,7 @@ downloads about 100 MB of model and runtime assets. The site needs no API key.
 
 **Live site** · Pending confirmation after deployment.
 
-**Screenshot** · Add a gallery screenshot at `docs/screenshot.png`.
+https://serzhanamina05.github.io/aesthetic-finder/#/
 
 <!-- When available: ![Aesthetic Finder gallery and search controls](docs/screenshot.png) -->
 
