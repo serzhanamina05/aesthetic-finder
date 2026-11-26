@@ -1,5 +1,5 @@
 # Aesthetic Finder
-
+https://serzhanamina05.github.io/aesthetic-finder/#/
 Find images by describing a mood, palette, or scene, such as “foggy morning,
 muted green.” Browse a masonry gallery, choose a preset vibe, or click a
 thumbnail for its palette, source credit, and related images.
@@ -11,7 +11,6 @@ downloads about 100 MB of model and runtime assets. The site needs no API key.
 
 **Live site** · Pending confirmation after deployment.
 
-https://serzhanamina05.github.io/aesthetic-finder/#/
 
 <!-- When available: ![Aesthetic Finder gallery and search controls](docs/screenshot.png) -->
 
